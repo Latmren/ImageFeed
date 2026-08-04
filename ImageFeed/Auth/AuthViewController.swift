@@ -19,7 +19,6 @@ final class AuthViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        configureBackButton()
     }
 
     override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
@@ -39,20 +38,6 @@ final class AuthViewController: UIViewController {
         }
 
     }
-    private func configureBackButton() {
-        navigationController?.navigationBar.backIndicatorImage = UIImage(
-            named: "nav_back_button_black"
-        )
-        navigationController?.navigationBar.backIndicatorTransitionMaskImage =
-            UIImage(named: "nav_back_button_black")
-        navigationItem.backBarButtonItem = UIBarButtonItem(
-            title: "",
-            style: .plain,
-            target: nil,
-            action: nil
-        )
-        navigationItem.backBarButtonItem?.tintColor = UIColor(named: "ypBlack")
-    }
 }
 
 extension AuthViewController: WebViewViewControllerDelegate {
@@ -60,21 +45,27 @@ extension AuthViewController: WebViewViewControllerDelegate {
         _ vc: WebViewViewController,
         didAuthenticateWithCode code: String
     ) {
+        UIBlockingProgressHUD.show()
 
         fetchOAuthToken(code) { [weak self] result in
-            guard let self = self else {
+
+            vc.dismiss(animated: true)
+
+            UIBlockingProgressHUD.dismiss()
+
+            guard let self else {
                 assertionFailure("self is nil")
                 return
             }
 
             switch result {
             case .success:
-                vc.dismiss(animated: true) {
-                    self.delegate?.didAuthenticate(self)
-                }
-            case .failure:
-                print("Failed to authenticate")
-                vc.dismiss(animated: true)
+                self.delegate?.didAuthenticate(self)
+            case .failure(let error):
+                print(
+                    "Ошибка при аутентификации: \(error.localizedDescription)"
+                )
+                self.showAuthErrorAlert()
             }
         }
     }
@@ -93,5 +84,18 @@ extension AuthViewController {
         oauth2Service.fetchOAuthToken(code) { result in
             completion(result)
         }
+    }
+}
+
+extension AuthViewController {
+    func showAuthErrorAlert() {
+        let alertController = UIAlertController(
+            title: "Что-то пошло не так",
+            message: "Не удалось войти в систему",
+            preferredStyle: .alert
+        )
+        let okAction = UIAlertAction(title: "Ок", style: .default, handler: nil)
+        alertController.addAction(okAction)
+        present(alertController, animated: true, completion: nil)
     }
 }

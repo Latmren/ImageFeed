@@ -7,20 +7,42 @@
 
 import UIKit
 
+enum AuthServiceError: Error {
+    case invalidRequest
+}
+
 final class OAuth2Service {
     static let shared = OAuth2Service()
-    private let tokenStorage = OAuth2TokenStorage()
+
+    private let tokenStorage = OAuth2TokenStorage.shared
+
     private var oAuthTokenTask: URLSessionTask?
+    private var lastCode: String?
+
+    private(set) var authToken: String? {
+        get {
+            return tokenStorage.token
+        }
+        set {
+            tokenStorage.token = newValue
+        }
+    }
+
     private init() {}
 
     func fetchOAuthToken(
         _ code: String,
         completion: @escaping (Result<String, Error>) -> Void
     ) {
-        guard oAuthTokenTask == nil else {
-            print("Error: already fetching token")
+        assert(Thread.isMainThread)
+
+        guard lastCode != code else {
+            completion(.failure(AuthServiceError.invalidRequest))
             return
         }
+
+        oAuthTokenTask?.cancel()
+        lastCode = code
 
         guard let request = makeOAuthTokenRequest(code: code) else {
             print("Error: bad url")
@@ -28,30 +50,27 @@ final class OAuth2Service {
             return
         }
 
-        let task = URLSession.shared.data(for: request) { [weak self] result in
-            self?.oAuthTokenTask = nil
+        let task = URLSession.shared.objectTask(for: request) {
+            [weak self] (result: Result<OAuthTokenResponseBody, Error>) in
+            UIBlockingProgressHUD.dismiss()
+            
+            guard let self = self else { return }
 
             switch result {
             case .success(let data):
-                do {
-                    let decoder = JSONDecoder()
-                    decoder.keyDecodingStrategy = .convertFromSnakeCase
-                    
-                    let responseData = try decoder.decode(
-                        OAuthTokenResponseBody.self,
-                        from: data
-                    )
-                    let authorizationToken = responseData.accessToken
-                    self?.tokenStorage.token = authorizationToken
-                    completion(.success(authorizationToken))
-                } catch {
-                    print("Error: \(error)")
-                    completion(.failure(error))
-                }
+                let authorizationToken = data.accessToken
+                self.tokenStorage.token = authorizationToken
+                completion(.success(authorizationToken))
             case .failure(let error):
-                print("Error: \(error)")
+                print(
+                    "[fetchOAuthToken] ошибка декодирования токена: \(error.localizedDescription)"
+                )
                 completion(.failure(error))
             }
+
+            self.oAuthTokenTask = nil
+            self.lastCode = nil
+
         }
         oAuthTokenTask = task
         task.resume()

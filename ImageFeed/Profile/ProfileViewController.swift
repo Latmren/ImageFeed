@@ -5,6 +5,7 @@
 //  Created by Dmitry Zherebyatnikov on 09.05.2026.
 //
 
+import Kingfisher
 import UIKit
 
 final class ProfileViewController: UIViewController {
@@ -15,15 +16,101 @@ final class ProfileViewController: UIViewController {
     private lazy var userDescriptionLabel = UILabel()
     private lazy var logoutButton = UIButton()
 
+    private let tokenStorage = OAuth2TokenStorage.shared
+
+    private var profileImageServiceObserver: NSObjectProtocol?
+
+    private(set) var authToken: String? {
+        get {
+            tokenStorage.token
+        }
+        set {
+            tokenStorage.token = newValue
+        }
+    }
+
     // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
 
         profileViewInitialize()
+
+        if let profile = ProfileService.shared.profile {
+            updateProfileDetails(with: profile)
+        }
+        profileImageServiceObserver = NotificationCenter.default
+            .addObserver(
+                forName: ProfileImageService.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self = self else { return }
+                self.updateAvatar()
+            }
+        updateAvatar()
+
     }
 
     // MARK: - Private Methods
+
+    private func updateAvatar() {
+        guard
+            let profileImageURL = ProfileImageService.shared.avatarURL,
+            let url = URL(string: profileImageURL)
+        else { return }
+
+        print("imageUrl: \(url)")
+
+        let processor = RoundCornerImageProcessor(cornerRadius: 35)
+        userPicView.kf.indicatorType = .activity
+        userPicView.kf.setImage(
+            with: url,
+            placeholder: UIImage(resource: .userpic),
+            options: [
+                .processor(processor),
+                .scaleFactor(UIScreen.main.scale),
+                .cacheOriginalImage,
+                .forceRefresh,
+            ]
+        ) { result in
+
+            switch result {
+
+            case .success(let value):
+
+                print(value.image)
+
+                // Откуда картинка загружена:
+                // - .none — из сети.
+                // - .memory — из кэша оперативной памяти.
+                // - .disk — из дискового кэша.
+                print(value.cacheType)
+
+                print(value.source)
+
+            case .failure(let error):
+                print(error)
+            }
+        }
+    }
+
+    private func updateProfileDetails(with profile: Profile) {
+        userNameLabel.text =
+            profile.name.isEmpty
+            ? "Имя не указано"
+            : profile.name
+        userLoginNameLabel.text =
+            profile.loginName.isEmpty
+            ? "@неизвестный_пользователь"
+            : profile.loginName
+        userDescriptionLabel.text =
+            (profile.bio?.isEmpty ?? true)
+            ? "Профиль не заполнен"
+            : profile.bio
+    }
+
     private func profileViewInitialize() {
+        view.backgroundColor = .ypBlack
         userPicInitialize()
         userNameLabelInitialize()
         userLoginNameLabelInitialize()
@@ -33,7 +120,7 @@ final class ProfileViewController: UIViewController {
     }
 
     private func userPicInitialize() {
-        let profileImage = UIImage(resource: .mockUserPic)
+        let profileImage = UIImage(resource: .userpic)
         let userPicView = UIImageView(image: profileImage)
 
         view.addSubview(userPicView)
@@ -44,7 +131,6 @@ final class ProfileViewController: UIViewController {
 
     private func userNameLabelInitialize() {
         let userNameLabel = UILabel()
-        userNameLabel.text = "Екатерина Новикова"
         userNameLabel.textColor = .ypWhite
         userNameLabel.font = .systemFont(ofSize: 23, weight: .bold)
 
@@ -56,7 +142,6 @@ final class ProfileViewController: UIViewController {
 
     private func userLoginNameLabelInitialize() {
         let userLoginNameLabel = UILabel()
-        userLoginNameLabel.text = "@ekaterina_nov"
         userLoginNameLabel.textColor = .ypGray
         userLoginNameLabel.font = .systemFont(ofSize: 13, weight: .regular)
 
@@ -67,7 +152,6 @@ final class ProfileViewController: UIViewController {
 
     private func userDescriptionLabelInitialize() {
         let userDescriptionLabel = UILabel()
-        userDescriptionLabel.text = "Hello, world!"
         userDescriptionLabel.textColor = .ypWhite
         userDescriptionLabel.font = .systemFont(ofSize: 13, weight: .regular)
 
