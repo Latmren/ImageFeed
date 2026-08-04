@@ -22,7 +22,7 @@ final class ProfileImageService {
     private init() {}
 
     static let didChangeNotification = Notification.Name(
-        rawValue: "ProfileImageProviderDidChange"
+        "ProfileImageProviderDidChange"
     )
 
     private var task: URLSessionTask?

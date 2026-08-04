@@ -52,25 +52,25 @@ final class OAuth2Service {
 
         let task = URLSession.shared.objectTask(for: request) {
             [weak self] (result: Result<OAuthTokenResponseBody, Error>) in
-            DispatchQueue.main.async {
-                UIBlockingProgressHUD.dismiss()
-                guard let self = self else { return }
+            UIBlockingProgressHUD.dismiss()
+            
+            guard let self = self else { return }
 
-                switch result {
-                case .success(let data):
-                    let authorizationToken = data.accessToken
-                    self.tokenStorage.token = authorizationToken
-                    completion(.success(authorizationToken))
-                case .failure(let error):
-                    print(
-                        "[fetchOAuthToken] ошибка декодирования токена: \(error.localizedDescription)"
-                    )
-                    completion(.failure(error))
-                }
-
-                self.oAuthTokenTask = nil
-                self.lastCode = nil
+            switch result {
+            case .success(let data):
+                let authorizationToken = data.accessToken
+                self.tokenStorage.token = authorizationToken
+                completion(.success(authorizationToken))
+            case .failure(let error):
+                print(
+                    "[fetchOAuthToken] ошибка декодирования токена: \(error.localizedDescription)"
+                )
+                completion(.failure(error))
             }
+
+            self.oAuthTokenTask = nil
+            self.lastCode = nil
+
         }
         oAuthTokenTask = task
         task.resume()

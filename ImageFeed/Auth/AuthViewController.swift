@@ -53,7 +53,7 @@ extension AuthViewController: WebViewViewControllerDelegate {
 
             UIBlockingProgressHUD.dismiss()
 
-            guard let self = self else {
+            guard let self else {
                 assertionFailure("self is nil")
                 return
             }

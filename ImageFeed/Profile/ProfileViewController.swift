@@ -22,7 +22,7 @@ final class ProfileViewController: UIViewController {
 
     private(set) var authToken: String? {
         get {
-            return tokenStorage.token
+            tokenStorage.token
         }
         set {
             tokenStorage.token = newValue

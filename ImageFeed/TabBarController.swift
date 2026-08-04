@@ -19,8 +19,8 @@ final class TabBarController: UITabBarController {
 
         let profileViewController = ProfileViewController()
         profileViewController.tabBarItem = UITabBarItem(
-            title: "",  // если подпись не нужна, оставьте пустую строку
-            image: UIImage(named: "tab_profile_active"),
+            title: "",
+            image: UIImage(resource: .tabProfileActive),
             selectedImage: nil
         )
         self.viewControllers = [
