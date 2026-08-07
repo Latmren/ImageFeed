@@ -17,6 +17,9 @@ final class ImagesListViewController: UIViewController {
 
     private let photoNames = (0..<20).map(String.init)
     private let showSingleImageSegueIdentifier = "ShowSingleImage"
+    
+    private let imagesListService = ImagesListService.shared
+    private var imagesListServiceObserver: NSObjectProtocol?
 
     private lazy var dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -25,11 +28,23 @@ final class ImagesListViewController: UIViewController {
         return formatter
     }()
 
+
     // MARK: - Lifecycle
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        imagesListServiceObserver = NotificationCenter.default.addObserver(
+            forName: ImagesListService.didChangeNotification,
+            object: imagesListService,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+
+            tableView.reloadData()
+        }
+        
+        imagesListService.fetchPhotosNextPage()
     }
 
 }
@@ -87,6 +102,17 @@ extension ImagesListViewController: UITableViewDataSource {
         let height = image.size.height / aspect
 
         return height + 2 * topBottomInsets
+    }
+    func tableView(
+      _ tableView: UITableView,
+      willDisplay cell: UITableViewCell,
+      forRowAt indexPath: IndexPath
+    ) {
+        let isLastRow = indexPath.row + 1 == imagesListService.photos.count
+
+            if isLastRow {
+                imagesListService.fetchPhotosNextPage()
+            }
     }
 }
 
