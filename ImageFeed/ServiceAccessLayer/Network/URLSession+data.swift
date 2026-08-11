@@ -65,9 +65,9 @@ extension URLSession {
         let task = data(for: request) { (result: Result<Data, Error>) in
             switch result {
             case .success(let data):
-                if let jsonString = String(data: data, encoding: .utf8) {
-                    print("Полученные данные: \(jsonString)")
-                }
+                //                if let jsonString = String(data: data, encoding: .utf8) {
+                //                   print("Полученные данные: \(jsonString)")
+                //                }
                 do {
                     let decodedObject = try decoder.decode(
                         T.self,
@@ -77,17 +77,19 @@ extension URLSession {
                 } catch {
                     if let decodingError = error as? DecodingError {
                         print(
-                            "Ошибка декодирования: \(decodingError), Данные: \(String(data: data, encoding: .utf8) ?? "")"
+                            "[URLSession.objectTask]: Decoding error: \(decodingError), data: \(String(data: data, encoding: .utf8) ?? "")"
                         )
                     } else {
                         print(
-                            "Ошибка декодирования: \(error.localizedDescription), Данные: \(String(data: data, encoding: .utf8) ?? "")"
+                            "[URLSession.objectTask]: Decoding error: \(error.localizedDescription), data: \(String(data: data, encoding: .utf8) ?? "")"
                         )
                     }
                     completion(.failure(error))
                 }
             case .failure(let error):
-                print("Ошибка запроса: \(error.localizedDescription)")
+                print(
+                    "[URLSession.objectTask]: Request error: \(error.localizedDescription), url: \(request.url?.absoluteString ?? "unknown")"
+                )
                 completion(.failure(error))
             }
         }

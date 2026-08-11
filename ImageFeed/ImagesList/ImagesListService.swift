@@ -27,7 +27,7 @@ struct PhotoResult: Codable {
 }
 
 struct UrlsResult: Codable {
-    let large: String
+    let full: String
     let thumb: String
 }
 
@@ -48,36 +48,43 @@ final class ImagesListService {
 
     private var lastLoadedPage: Int?
 
-    // ...
+    func cleanPhotos() {
+        photos.removeAll()
+    }
 
     func fetchPhotosNextPage() {
         let nextPage = (lastLoadedPage ?? 0) + 1
-        
+
         guard task == nil else { return }
 
         guard let pageRequest = makePageRequest(page: nextPage) else {
-            print("[ImagesListService]: Failed to create page \(nextPage) request")
+            print(
+                "[ImagesListService.fetchPhotosNextPage]: Invalid request, page: \(nextPage)"
+            )
             return
         }
 
         let task = urlSession.objectTask(for: pageRequest) {
             [weak self] (result: Result<[PhotoResult], Error>) in
             guard let self else { return }
-            
+
             defer {
                 self.task = nil
             }
-            
+
             switch result {
             case .success(let photoResults):
                 let newPhotos = photoResults.map { photoResult in
                     Photo(
                         id: photoResult.id,
-                        size: .init(width: photoResult.width, height: photoResult.height),
+                        size: .init(
+                            width: photoResult.width,
+                            height: photoResult.height
+                        ),
                         createdAt: photoResult.createdAt,
                         welcomeDescription: photoResult.description,
                         thumbImageURL: photoResult.urls.thumb,
-                        largeImageURL: photoResult.urls.large,
+                        largeImageURL: photoResult.urls.full,
                         isLiked: photoResult.likedByUser,
                     )
                 }
@@ -91,7 +98,7 @@ final class ImagesListService {
 
             case .failure(let error):
                 print(
-                    "[fetchPhotosNextPage]: Ошибка запроса: \(error.localizedDescription)"
+                    "[ImagesListService.fetchPhotosNextPage]: Request error: \(error), page: \(nextPage)"
                 )
             }
         }
@@ -102,14 +109,20 @@ final class ImagesListService {
 
     private func makePageRequest(page: Int) -> URLRequest? {
         guard
-            let url = URL(string: "https://api.unsplash.com/photos?page=\(page)")
+            let url = URL(
+                string: "https://api.unsplash.com/photos?page=\(page)"
+            )
         else {
-            print("[ImagesListService]: Failed to create photos URL")
+            print(
+                "[ImagesListService.makePageRequest]: Invalid URL, page: \(page)"
+            )
             return nil
         }
-        
+
         guard let token = tokenStorage.token else {
-            print("[ImagesListService]: OAuth token is missing")
+            print(
+                "[ImagesListService.makePageRequest]: OAuth token is missing, page: \(page)"
+            )
             return nil
         }
 
@@ -117,6 +130,72 @@ final class ImagesListService {
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return request
+    }
+
+    func changeLike(
+        photoId: String,
+        isLike: Bool,
+        _ completion: @escaping (Result<Void, Error>) -> Void
+    ) {
+        guard
+            let url = URL(
+                string: "https://api.unsplash.com/photos/\(photoId)/like"
+            )
+        else {
+            print(
+                "[ImagesListService.changeLike]: Invalid URL, photoId: \(photoId), isLike: \(isLike)"
+            )
+            completion(.failure(NetworkError.invalidRequest))
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = isLike ? "POST" : "DELETE"
+
+        guard let token = tokenStorage.token else {
+            print(
+                "[ImagesListService.changeLike]: OAuth token is missing, photoId: \(photoId), isLike: \(isLike)"
+            )
+            completion(.failure(NetworkError.invalidRequest))
+            return
+        }
+
+        request.setValue(
+            "Bearer \(token)",
+            forHTTPHeaderField: "Authorization"
+        )
+
+        let likeTask = urlSession.data(for: request) { [weak self] result in
+            guard let self else { return }
+
+            switch result {
+            case .success:
+                if let index = self.photos.firstIndex(where: {
+                    $0.id == photoId
+                }) {
+                    let photo = self.photos[index]
+                    let newPhoto = Photo(
+                        id: photo.id,
+                        size: photo.size,
+                        createdAt: photo.createdAt,
+                        welcomeDescription: photo.welcomeDescription,
+                        thumbImageURL: photo.thumbImageURL,
+                        largeImageURL: photo.largeImageURL,
+                        isLiked: isLike
+                    )
+                    self.photos[index] = newPhoto
+                }
+                completion(.success(()))
+
+            case .failure(let error):
+                print(
+                    "[ImagesListService.changeLike]: Request error: \(error), photoId: \(photoId), isLike: \(isLike)"
+                )
+                completion(.failure(error))
+            }
+        }
+        likeTask.resume()
+
     }
 
 }

@@ -30,6 +30,10 @@ final class ProfileService {
     private var task: URLSessionTask?
     private let urlSession = URLSession.shared
     private(set) var profile: Profile?
+    
+    func cleanProfile() {
+        profile = nil
+    }
 
     func fetchProfile(
         _ token: String,

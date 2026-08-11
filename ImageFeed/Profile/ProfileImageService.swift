@@ -29,6 +29,10 @@ final class ProfileImageService {
     private let urlSession = URLSession.shared
     private(set) var avatarURL: String?
     private let tokenStorage = OAuth2TokenStorage.shared
+    
+    func cleanImage() {
+        avatarURL = nil
+    }
 
     func fetchProfileImageURL(
         username: String,
