@@ -29,7 +29,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Called when a new scene session is being created.
         // Use this method to select a configuration to create the new scene with.
         let sceneConfiguration = UISceneConfiguration(
-            name: "Main",
+            name: nil,
             sessionRole: connectingSceneSession.role
         )
 

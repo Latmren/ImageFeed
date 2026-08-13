@@ -11,10 +11,14 @@ final class TabBarController: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        let storyboard = UIStoryboard(name: "Main", bundle: .main)
+        tabBar.tintColor = UIColor(resource: .ypWhite)
+        tabBar.unselectedItemTintColor = UIColor(resource: .ypGray)
 
-        let imagesListViewController = storyboard.instantiateViewController(
-            withIdentifier: "ImagesListViewController"
+        let imagesListViewController = ImagesListViewController()
+        imagesListViewController.tabBarItem = UITabBarItem(
+            title: "",
+            image: UIImage(resource: .tabEditorialActive),
+            selectedImage: nil
         )
 
         let profileViewController = ProfileViewController()

@@ -5,22 +5,28 @@
 //  Created by Dmitry Zherebyatnikov on 19.04.2026.
 //
 
+import Kingfisher
 import UIKit
 
 final class ImagesListViewController: UIViewController {
 
-    // MARK: - IBOutlets
+    // MARK: - UI
 
-    @IBOutlet weak private var tableView: UITableView!
+    private let tableView = UITableView(
+        frame: .zero,
+        style: .plain
+    )
 
     // MARK: - Properties
 
-    private let photoNames = (0..<20).map(String.init)
-    private let showSingleImageSegueIdentifier = "ShowSingleImage"
+    private let imagesListService = ImagesListService.shared
+
+    private var photos: [Photo] = []
+    private var imagesListServiceObserver: NSObjectProtocol?
 
     private lazy var dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateStyle = .long
+        formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter
     }()
@@ -30,28 +36,79 @@ final class ImagesListViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        setupViews()
+        setupConstraints()
+        configTableView()
+
+        imagesListServiceObserver = NotificationCenter.default.addObserver(
+            forName: ImagesListService.didChangeNotification,
+            object: imagesListService,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+
+            updateTableViewAnimated()
+        }
+
+        imagesListService.fetchPhotosNextPage()
     }
 
 }
 
-    // MARK: - UITableViewDelegate
+// MARK: - UITableViewDelegate
 
 extension ImagesListViewController: UITableViewDelegate {
     func tableView(
         _ tableView: UITableView,
         didSelectRowAt indexPath: IndexPath
     ) {
-        performSegue(withIdentifier: showSingleImageSegueIdentifier, sender: indexPath)
+
+        let photo = photos[indexPath.row]
+        let imageURL = URL(string: photo.largeImageURLString)
+
+        let viewController = SingleImageViewController()
+
+        viewController.imageURL = imageURL
+        viewController.imageSize = photo.size
+
+        present(viewController, animated: true)
     }
 }
 
-    // MARK: - UITableViewDataSource
+extension ImagesListViewController: ImagesListCellDelegate {
+    func imageListCellDidTapLike(_ cell: ImagesListCell) {
+        guard let indexPath = tableView.indexPath(for: cell) else { return }
+        let photo = photos[indexPath.row]
+
+        UIBlockingProgressHUD.show()
+        imagesListService.changeLike(
+            photoId: photo.id,
+            isLike: !photo.isLiked
+        ) { result in
+            defer {
+                UIBlockingProgressHUD.dismiss()
+            }
+            switch result {
+            case .success:
+                self.photos[indexPath.row] =
+                    self.imagesListService.photos[indexPath.row]
+
+                cell.setIsLiked(self.photos[indexPath.row].isLiked)
+
+            case .failure(let error):
+                print(error)
+            }
+        }
+    }
+}
+
+// MARK: - UITableViewDataSource
 
 extension ImagesListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int)
         -> Int
     {
-        return photoNames.count
+        photos.count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath)
@@ -66,7 +123,9 @@ extension ImagesListViewController: UITableViewDataSource {
             return UITableViewCell()
         }
 
+        imageListCell.delegate = self
         configCell(for: imageListCell, with: indexPath)
+
         return imageListCell
     }
 
@@ -74,64 +133,102 @@ extension ImagesListViewController: UITableViewDataSource {
         _ tableView: UITableView,
         heightForRowAt indexPath: IndexPath
     ) -> CGFloat {
-        guard let image = UIImage(named: photoNames[indexPath.row]) else {
-            return 0
-        }
+        let photo = photos[indexPath.row]
 
         let sideInsets = 16.0
         let topBottomInsets = 4.0
 
         let imageViewWidth = tableView.bounds.width - sideInsets * 2
 
-        let aspect = image.size.width / imageViewWidth
-        let height = image.size.height / aspect
+        let aspect = photo.size.width / imageViewWidth
+        let height = photo.size.height / aspect
 
         return height + 2 * topBottomInsets
     }
+    func tableView(
+        _ tableView: UITableView,
+        willDisplay cell: UITableViewCell,
+        forRowAt indexPath: IndexPath
+    ) {
+        let isLastRow = indexPath.row + 1 == imagesListService.photos.count
+
+        if isLastRow {
+            imagesListService.fetchPhotosNextPage()
+        }
+    }
 }
 
-    // MARK: - Private Methods
+// MARK: - Private Methods
 
 extension ImagesListViewController {
 
-    override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        if segue.identifier == showSingleImageSegueIdentifier {
-            guard
-                let viewController = segue.destination as? SingleImageViewController,
-                let indexPath = sender as? IndexPath
-            else {
-                assertionFailure("Invalid segue destination")
-                return
+    private func updateTableViewAnimated() {
+        let oldCount = photos.count
+        let newCount = imagesListService.photos.count
+        photos = imagesListService.photos
+        if oldCount != newCount {
+            tableView.performBatchUpdates {
+                let indexPaths = (oldCount..<newCount).map { i in
+                    IndexPath(row: i, section: 0)
+                }
+                tableView.insertRows(at: indexPaths, with: .automatic)
+            } completion: { _ in
             }
-            
-            let image = UIImage(named: photoNames[indexPath.row])
-            viewController.image = image
-        } else {
-            super.prepare(for: segue, sender: sender)
         }
     }
-    
+
     func configCell(for cell: ImagesListCell, with indexPath: IndexPath) {
-        guard let image = UIImage(named: photoNames[indexPath.row]) else {
-            return
+        let photo = photos[indexPath.row]
+        let imageURL = URL(string: photo.thumbImageURLString)
+
+        cell.cellImage.kf.indicatorType = .activity
+
+        cell.cellImage.kf.setImage(
+            with: imageURL,
+            placeholder: UIImage(resource: .stubCard)
+        ) { result in
+
+            if case .failure(let error) = result {
+                print(error)
+            }
         }
 
-        cell.cellImage.image = image
-        cell.dateLabel.text = dateFormatter.string(from: Date())
+        cell.dateLabel.text = photo.createdAt.map {
+            dateFormatter.string(from: $0)
+        }
 
-        let isLiked = indexPath.row % 2 == 0
+        cell.setIsLiked(photo.isLiked)
 
-        let likeImage =
-            isLiked
-            ? UIImage(named: "like_button_on")
-            : UIImage(named: "like_button_off")
-
-        cell.likeButton.setImage(likeImage, for: .normal)
     }
 
-    func configTableView() {
+    //MARK: - UI Setup
+
+    private func setupViews() {
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+
+        view.addSubview(tableView)
+    }
+
+    private func setupConstraints() {
+        NSLayoutConstraint.activate([
+            tableView.topAnchor.constraint(equalTo: view.topAnchor),
+            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
+
+    private func configTableView() {
         tableView.delegate = self
         tableView.dataSource = self
+
+        tableView.register(
+            ImagesListCell.self,
+            forCellReuseIdentifier: ImagesListCell.reuseIdentifier
+        )
+        view.backgroundColor = UIColor(resource: .ypBlack)
+        tableView.backgroundColor = UIColor(resource: .ypBlack)
+        tableView.separatorStyle = .none
 
         tableView.contentInset = UIEdgeInsets(
             top: 12,
@@ -140,5 +237,5 @@ extension ImagesListViewController {
             right: 0
         )
     }
-    
+
 }

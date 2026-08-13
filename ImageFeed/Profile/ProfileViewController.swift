@@ -80,10 +80,6 @@ final class ProfileViewController: UIViewController {
 
                 print(value.image)
 
-                // Откуда картинка загружена:
-                // - .none — из сети.
-                // - .memory — из кэша оперативной памяти.
-                // - .disk — из дискового кэша.
                 print(value.cacheType)
 
                 print(value.source)
@@ -167,10 +163,50 @@ final class ProfileViewController: UIViewController {
         logoutButton.setImage(logoutImage, for: .normal)
         logoutButton.tintColor = .red
 
+        logoutButton.addTarget(
+            self,
+            action: #selector(logoutButtonTapped),
+            for: .touchUpInside
+        )
+
         view.addSubview(logoutButton)
         logoutButton.translatesAutoresizingMaskIntoConstraints = false
         self.logoutButton = logoutButton
 
+    }
+
+    @objc private func logoutButtonTapped() {
+        let alert = UIAlertController(
+            title: "Пока, пока!",
+            message: "Уверены, что хотите выйти?",
+            preferredStyle: .alert
+        )
+
+        let cancelAction = UIAlertAction(
+            title: "Нет",
+            style: .cancel
+        )
+
+        let logoutAction = UIAlertAction(
+            title: "Да",
+            style: .destructive
+        ) { [weak self] _ in
+            guard let self else { return }
+            ProfileLogoutService.shared.logout {
+                DispatchQueue.main.async {
+                    guard let window = self.view.window else { return }
+
+                    let splashViewController = SplashViewController()
+                    window.rootViewController = splashViewController
+                }
+            }
+        }
+
+        alert.addAction(logoutAction)
+        alert.addAction(cancelAction)
+        
+
+        present(alert, animated: true)
     }
 
     private func setupConstraints() {

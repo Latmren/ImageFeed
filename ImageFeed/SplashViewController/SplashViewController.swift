@@ -16,7 +16,7 @@ final class SplashViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        storage.token = nil   //для проверки AuthViewController
+        //storage.token = nil   //для проверки AuthViewController
         splashViewInitialize()
 
         if let token = storage.token {
