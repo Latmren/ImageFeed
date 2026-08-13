@@ -163,9 +163,9 @@ final class SingleImageViewController: UIViewController {
         UIBlockingProgressHUD.show()
 
         imageView.kf.setImage(with: imageURL) { [weak self] result in
-            guard let self else { return }
-
             UIBlockingProgressHUD.dismiss()
+
+            guard let self else { return }
 
             switch result {
             case .success(let value):
@@ -249,8 +249,7 @@ final class SingleImageViewController: UIViewController {
     }
 
     private func imageInitialize() {
-        guard let image else { return }
-        guard let imageSize else { return }
+        guard let image, let imageSize else { return }
 
         imageView.image = image
         imageView.frame.size = imageSize

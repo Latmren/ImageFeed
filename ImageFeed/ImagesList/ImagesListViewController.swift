@@ -64,10 +64,10 @@ extension ImagesListViewController: UITableViewDelegate {
     ) {
 
         let photo = photos[indexPath.row]
-        let imageURL = URL(string: photo.largeImageURL)
+        let imageURL = URL(string: photo.largeImageURLString)
 
         let viewController = SingleImageViewController()
-        //viewController.modalPresentationStyle = .fullScreen
+
         viewController.imageURL = imageURL
         viewController.imageSize = photo.size
 
@@ -108,7 +108,7 @@ extension ImagesListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int)
         -> Int
     {
-        return photos.count
+        photos.count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath)
@@ -179,7 +179,7 @@ extension ImagesListViewController {
 
     func configCell(for cell: ImagesListCell, with indexPath: IndexPath) {
         let photo = photos[indexPath.row]
-        let imageURL = URL(string: photo.thumbImageURL)
+        let imageURL = URL(string: photo.thumbImageURLString)
 
         cell.cellImage.kf.indicatorType = .activity
 

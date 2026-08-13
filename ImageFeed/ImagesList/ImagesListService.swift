@@ -11,8 +11,8 @@ struct Photo {
     let size: CGSize
     let createdAt: Date?
     let welcomeDescription: String?
-    let thumbImageURL: String
-    let largeImageURL: String
+    let thumbImageURLString: String
+    let largeImageURLString: String
     let isLiked: Bool
 }
 
@@ -83,8 +83,8 @@ final class ImagesListService {
                         ),
                         createdAt: photoResult.createdAt,
                         welcomeDescription: photoResult.description,
-                        thumbImageURL: photoResult.urls.thumb,
-                        largeImageURL: photoResult.urls.full,
+                        thumbImageURLString: photoResult.urls.thumb,
+                        largeImageURLString: photoResult.urls.full,
                         isLiked: photoResult.likedByUser,
                     )
                 }
@@ -179,8 +179,8 @@ final class ImagesListService {
                         size: photo.size,
                         createdAt: photo.createdAt,
                         welcomeDescription: photo.welcomeDescription,
-                        thumbImageURL: photo.thumbImageURL,
-                        largeImageURL: photo.largeImageURL,
+                        thumbImageURLString: photo.thumbImageURLString,
+                        largeImageURLString: photo.largeImageURLString,
                         isLiked: isLike
                     )
                     self.photos[index] = newPhoto
