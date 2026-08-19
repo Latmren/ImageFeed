@@ -27,6 +27,7 @@
                             <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="gDV-4j-f7P">
                                 <rect key="frame" x="16" y="606" width="343" height="48"/>
                                 <color key="backgroundColor" name="YP White"/>
+                                <accessibility key="accessibilityConfiguration" identifier="Authenticate"/>
                                 <constraints>
                                     <constraint firstAttribute="height" constant="48" id="nFc-cJ-IBT"/>
                                 </constraints>
@@ -65,7 +66,7 @@
         <!--Web View View Controller-->
         <scene sceneID="26X-yz-Nx5">
             <objects>
-                <viewController id="XBy-PC-x6z" customClass="WebViewViewController" customModule="ImageFeed" customModuleProvider="target" sceneMemberID="viewController">
+                <viewController storyboardIdentifier="WebViewViewController" id="XBy-PC-x6z" customClass="WebViewViewController" customModule="ImageFeed" customModuleProvider="target" sceneMemberID="viewController">
                     <view key="view" contentMode="scaleToFill" id="zQj-76-Qdx">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="762"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
@@ -85,6 +86,7 @@
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="8qP-5C-Hqv"/>
                         <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <accessibility key="accessibilityConfiguration" identifier="UnsplashWebView"/>
                         <constraints>
                             <constraint firstAttribute="bottom" secondItem="UGf-ja-547" secondAttribute="bottom" id="Ngj-fz-CJJ"/>
                             <constraint firstItem="VNq-L7-n1I" firstAttribute="leading" secondItem="8qP-5C-Hqv" secondAttribute="leading" id="OpT-Bd-Jop"/>

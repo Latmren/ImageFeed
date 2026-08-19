@@ -5,6 +5,7 @@
 //  Created by Dmitry Zherebyatnikov on 14.06.2026.
 //
 
+import Logging
 import UIKit
 
 protocol AuthViewControllerDelegate: AnyObject {
@@ -14,6 +15,8 @@ protocol AuthViewControllerDelegate: AnyObject {
 final class AuthViewController: UIViewController {
     private let showWebViewSegueIdentifier = "ShowWebView"
     private let oauth2Service = OAuth2Service.shared
+
+    private let logger = Logger(label: "AuthViewController")
 
     weak var delegate: AuthViewControllerDelegate?
 
@@ -32,6 +35,10 @@ final class AuthViewController: UIViewController {
                 )
                 return
             }
+            let authHelper = AuthHelper()
+            let webViewPresenter = WebViewPresenter(authHelper: authHelper)
+            webViewViewController.presenter = webViewPresenter
+            webViewPresenter.view = webViewViewController
             webViewViewController.delegate = self
         } else {
             super.prepare(for: segue, sender: sender)
@@ -62,8 +69,11 @@ extension AuthViewController: WebViewViewControllerDelegate {
             case .success:
                 self.delegate?.didAuthenticate(self)
             case .failure(let error):
-                print(
-                    "Ошибка при аутентификации: \(error.localizedDescription)"
+                self.logger.error(
+                    "Authentication failed",
+                    metadata: [
+                        "error": "\(error)"
+                    ]
                 )
                 self.showAuthErrorAlert()
             }

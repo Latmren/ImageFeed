@@ -5,6 +5,7 @@
 //  Created by Dmitry Zherebyatnikov on 22.06.2026.
 //
 
+import Logging
 import UIKit
 
 enum AuthServiceError: Error {
@@ -15,6 +16,8 @@ final class OAuth2Service {
     static let shared = OAuth2Service()
 
     private let tokenStorage = OAuth2TokenStorage.shared
+
+    private let logger = Logger(label: "OAuth2Service")
 
     private var oAuthTokenTask: URLSessionTask?
     private var lastCode: String?
@@ -45,7 +48,7 @@ final class OAuth2Service {
         lastCode = code
 
         guard let request = makeOAuthTokenRequest(code: code) else {
-            print("Error: bad url")
+            logger.error("Failed to create OAuth token request")
             completion(.failure(URLError(.badURL)))
             return
         }
@@ -53,8 +56,13 @@ final class OAuth2Service {
         let task = URLSession.shared.objectTask(for: request) {
             [weak self] (result: Result<OAuthTokenResponseBody, Error>) in
             UIBlockingProgressHUD.dismiss()
-            
+
             guard let self = self else { return }
+
+            defer {
+                self.oAuthTokenTask = nil
+                self.lastCode = nil
+            }
 
             switch result {
             case .success(let data):
@@ -62,14 +70,14 @@ final class OAuth2Service {
                 self.tokenStorage.token = authorizationToken
                 completion(.success(authorizationToken))
             case .failure(let error):
-                print(
-                    "[fetchOAuthToken] ошибка декодирования токена: \(error.localizedDescription)"
+                self.logger.error(
+                    "Failed to fetch OAuth token",
+                    metadata: [
+                        "error": "\(error)"
+                    ]
                 )
                 completion(.failure(error))
             }
-
-            self.oAuthTokenTask = nil
-            self.lastCode = nil
 
         }
         oAuthTokenTask = task
@@ -104,7 +112,7 @@ final class OAuth2Service {
         }
 
         var request = URLRequest(url: authTokenUrl)
-        request.httpMethod = "POST"
+        request.httpMethod = HTTPMethod.post.rawValue
         return request
     }
 }

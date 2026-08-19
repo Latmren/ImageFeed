@@ -1,3 +1,4 @@
+import Logging
 //
 //  ImagesListService.swift
 //  ImageFeed
@@ -5,6 +6,18 @@
 //  Created by Dmitry Zherebyatnikov on 06.08.2026.
 //
 import UIKit
+
+protocol ImagesListServiceProtocol {
+    var photos: [Photo] { get }
+
+    func fetchPhotosNextPage()
+
+    func changeLike(
+        photoId: String,
+        isLike: Bool,
+        _ completion: @escaping (Result<Void, Error>) -> Void
+    )
+}
 
 struct Photo {
     let id: String
@@ -40,6 +53,8 @@ final class ImagesListService {
         "ImagesListServiceDidChange"
     )
 
+    private let logger = Logger(label: "ImagesListService")
+
     private var task: URLSessionTask?
     private let urlSession = URLSession.shared
 
@@ -58,8 +73,12 @@ final class ImagesListService {
         guard task == nil else { return }
 
         guard let pageRequest = makePageRequest(page: nextPage) else {
-            print(
-                "[ImagesListService.fetchPhotosNextPage]: Invalid request, page: \(nextPage)"
+            logger.error(
+                "Failed to fetch photos",
+                metadata: [
+                    "error": "Invalid Request",
+                    "page": "\(nextPage)",
+                ]
             )
             return
         }
@@ -97,8 +116,12 @@ final class ImagesListService {
                 )
 
             case .failure(let error):
-                print(
-                    "[ImagesListService.fetchPhotosNextPage]: Request error: \(error), page: \(nextPage)"
+                logger.error(
+                    "Failed to fetch photos",
+                    metadata: [
+                        "error": "\(error)",
+                        "page": "\(nextPage)",
+                    ]
                 )
             }
         }
@@ -113,21 +136,27 @@ final class ImagesListService {
                 string: "https://api.unsplash.com/photos?page=\(page)"
             )
         else {
-            print(
-                "[ImagesListService.makePageRequest]: Invalid URL, page: \(page)"
+            logger.error(
+                "Failed to create photos URL",
+                metadata: [
+                    "page": "\(page)"
+                ]
             )
             return nil
         }
 
         guard let token = tokenStorage.token else {
-            print(
-                "[ImagesListService.makePageRequest]: OAuth token is missing, page: \(page)"
+            logger.error(
+                "OAuth token is missing",
+                metadata: [
+                    "page": "\(page)"
+                ]
             )
             return nil
         }
 
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = HTTPMethod.get.rawValue
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return request
     }
@@ -142,20 +171,33 @@ final class ImagesListService {
                 string: "https://api.unsplash.com/photos/\(photoId)/like"
             )
         else {
-            print(
-                "[ImagesListService.changeLike]: Invalid URL, photoId: \(photoId), isLike: \(isLike)"
+            logger.error(
+                "Failed to create like URL",
+                metadata: [
+                    "photoId": "\(photoId)",
+                    "isLike": "\(isLike)",
+                ]
             )
+
             completion(.failure(NetworkError.invalidRequest))
             return
         }
 
         var request = URLRequest(url: url)
-        request.httpMethod = isLike ? "POST" : "DELETE"
+        request.httpMethod =
+            isLike
+            ? HTTPMethod.post.rawValue
+            : HTTPMethod.delete.rawValue
 
         guard let token = tokenStorage.token else {
-            print(
-                "[ImagesListService.changeLike]: OAuth token is missing, photoId: \(photoId), isLike: \(isLike)"
+            logger.error(
+                "OAuth token is missing",
+                metadata: [
+                    "photoId": "\(photoId)",
+                    "isLike": "\(isLike)",
+                ]
             )
+
             completion(.failure(NetworkError.invalidRequest))
             return
         }
@@ -188,8 +230,13 @@ final class ImagesListService {
                 completion(.success(()))
 
             case .failure(let error):
-                print(
-                    "[ImagesListService.changeLike]: Request error: \(error), photoId: \(photoId), isLike: \(isLike)"
+                logger.error(
+                    "Failed to change like",
+                    metadata: [
+                        "error": "\(error)",
+                        "photoId": "\(photoId)",
+                        "isLike": "\(isLike)",
+                    ]
                 )
                 completion(.failure(error))
             }
@@ -199,3 +246,5 @@ final class ImagesListService {
     }
 
 }
+
+extension ImagesListService: ImagesListServiceProtocol {}

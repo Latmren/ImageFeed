@@ -29,7 +29,7 @@ final class ImagesListCell: UITableViewCell {
             UIImage(resource: .likeButtonOn),
             for: .selected
         )
-        
+
         return button
     }()
 
@@ -41,7 +41,7 @@ final class ImagesListCell: UITableViewCell {
         label.lineBreakMode = .byTruncatingTail
         return label
     }()
-    
+
     private let gradientView: UIImageView = {
         let imageView = UIImageView(
             image: UIImage(resource: .rectangle168)
@@ -59,23 +59,23 @@ final class ImagesListCell: UITableViewCell {
         setupViews()
         setupConstraints()
     }
-    
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil
     }
-    
+
     private func setupViews() {
         selectionStyle = .none
-        
+
         cellImage.translatesAutoresizingMaskIntoConstraints = false
         likeButton.translatesAutoresizingMaskIntoConstraints = false
         dateLabel.translatesAutoresizingMaskIntoConstraints = false
         gradientView.translatesAutoresizingMaskIntoConstraints = false
-        
+
         backgroundColor = UIColor(resource: .ypBlack)
         contentView.backgroundColor = UIColor(resource: .ypBlack)
-        
+
         cellImage.contentMode = .scaleAspectFill
         cellImage.clipsToBounds = true
         cellImage.layer.cornerRadius = 16
@@ -84,20 +84,22 @@ final class ImagesListCell: UITableViewCell {
         contentView.addSubview(gradientView)
         contentView.addSubview(likeButton)
         contentView.addSubview(dateLabel)
-        
+
         likeButton.addTarget(
             self,
             action: #selector(likeButtonTapped),
             for: .touchUpInside
         )
     }
-    
+
     @objc private func likeButtonTapped() {
         delegate?.imageListCellDidTapLike(self)
     }
-    
+
     func setIsLiked(_ isLiked: Bool) {
         likeButton.isSelected = isLiked
+        likeButton.accessibilityIdentifier =
+            isLiked ? "like button on" : "like button off"
     }
 
     private func setupConstraints() {

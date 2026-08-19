@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Logging
 
 struct ProfileImage: Codable {
     let small: String
@@ -15,6 +16,10 @@ struct ProfileImage: Codable {
 
 struct UserResult: Codable {
     let profileImage: ProfileImage
+}
+
+protocol ProfileImageServiceProtocol {
+    var avatarURL: String? { get }
 }
 
 final class ProfileImageService {
@@ -29,7 +34,9 @@ final class ProfileImageService {
     private let urlSession = URLSession.shared
     private(set) var avatarURL: String?
     private let tokenStorage = OAuth2TokenStorage.shared
-    
+
+    private let logger = Logger(label: "ProfileImageService")
+
     func cleanImage() {
         avatarURL = nil
     }
@@ -40,6 +47,12 @@ final class ProfileImageService {
     ) {
         task?.cancel()
         guard let token = tokenStorage.token else {
+            logger.error(
+                "OAuth token is missing",
+                metadata: [
+                    "username": "\(username)"
+                ]
+            )
             completion(
                 .failure(
                     NSError(
@@ -61,6 +74,13 @@ final class ProfileImageService {
                 token: token
             )
         else {
+            logger.error(
+                "Failed to create profile image request",
+                metadata: [
+                    "username": "\(username)"
+                ]
+            )
+
             completion(.failure(URLError(.badURL)))
             return
         }
@@ -83,8 +103,12 @@ final class ProfileImageService {
                     )
 
             case .failure(let error):
-                print(
-                    "[fetchProfileImageURL]: Ошибка запроса: \(error.localizedDescription)"
+                self?.logger.error(
+                    "Failed to fetch profile image URL",
+                    metadata: [
+                        "error": "\(error)",
+                        "username": "\(username)",
+                    ]
                 )
                 completion(.failure(error))
             }
@@ -104,8 +128,10 @@ final class ProfileImageService {
         }
 
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = HTTPMethod.get.rawValue
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return request
     }
 }
+
+extension ProfileImageService: ProfileImageServiceProtocol {}

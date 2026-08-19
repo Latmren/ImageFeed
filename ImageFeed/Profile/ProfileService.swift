@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Logging
 
 struct ProfileResult: Codable {
     let username: String
@@ -22,15 +23,21 @@ struct Profile {
 
 }
 
+protocol ProfileServiceProtocol {
+    var profile: Profile? { get }
+}
+
 final class ProfileService {
 
     static let shared = ProfileService()
+    private let logger = Logger(label: "ProfileService")
+
     private init() {}
 
     private var task: URLSessionTask?
     private let urlSession = URLSession.shared
     private(set) var profile: Profile?
-    
+
     func cleanProfile() {
         profile = nil
     }
@@ -42,12 +49,20 @@ final class ProfileService {
         task?.cancel()
 
         guard let request = makeProfileRequest(token: token) else {
+            logger.error("Failed to create profile request")
             completion(.failure(URLError(.badURL)))
             return
         }
 
         let task = urlSession.objectTask(for: request) {
             [weak self] (result: Result<ProfileResult, Error>) in
+            
+            guard let self else { return }
+
+            defer {
+                self.task = nil
+            }
+
             switch result {
             case .success(let profileResult):
                 let profile = Profile(
@@ -57,16 +72,18 @@ final class ProfileService {
                     loginName: "@\(profileResult.username)",
                     bio: profileResult.bio
                 )
-                self?.profile = profile
+                self.profile = profile
                 completion(.success(profile))
 
             case .failure(let error):
-                print(
-                    "[fetchProfile]: Ошибка запроса: \(error.localizedDescription)"
+                self.logger.error(
+                    "Failed to fetch profile",
+                    metadata: [
+                        "error": "\(error)"
+                    ]
                 )
                 completion(.failure(error))
             }
-            self?.task = nil
         }
 
         self.task = task
@@ -80,8 +97,12 @@ final class ProfileService {
         }
 
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = HTTPMethod.get.rawValue
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return request
     }
+}
+
+extension ProfileService: ProfileServiceProtocol {
+
 }

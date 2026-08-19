@@ -6,9 +6,21 @@
 //
 
 import Kingfisher
+import Logging
 import UIKit
 
-final class ImagesListViewController: UIViewController {
+protocol ImagesListViewControllerProtocol: AnyObject {
+    var presenter: ImagesListPresenterProtocol? { get set }
+
+    func updateTableViewAnimated(with photos: [Photo])
+
+    func updateLike(at index: Int, with photo: Photo)
+    func setLikeProgressVisible(_ isVisible: Bool)
+}
+
+final class ImagesListViewController: UIViewController,
+    ImagesListViewControllerProtocol
+{
 
     // MARK: - UI
 
@@ -19,10 +31,11 @@ final class ImagesListViewController: UIViewController {
 
     // MARK: - Properties
 
-    private let imagesListService = ImagesListService.shared
+    var presenter: ImagesListPresenterProtocol?
 
     private var photos: [Photo] = []
-    private var imagesListServiceObserver: NSObjectProtocol?
+
+    private let logger = Logger(label: "ImagesListViewController")
 
     private lazy var dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -40,17 +53,7 @@ final class ImagesListViewController: UIViewController {
         setupConstraints()
         configTableView()
 
-        imagesListServiceObserver = NotificationCenter.default.addObserver(
-            forName: ImagesListService.didChangeNotification,
-            object: imagesListService,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self else { return }
-
-            updateTableViewAnimated()
-        }
-
-        imagesListService.fetchPhotosNextPage()
+        presenter?.viewDidLoad()
     }
 
 }
@@ -67,7 +70,7 @@ extension ImagesListViewController: UITableViewDelegate {
         let imageURL = URL(string: photo.largeImageURLString)
 
         let viewController = SingleImageViewController()
-
+        viewController.modalPresentationStyle = .fullScreen
         viewController.imageURL = imageURL
         viewController.imageSize = photo.size
 
@@ -78,27 +81,8 @@ extension ImagesListViewController: UITableViewDelegate {
 extension ImagesListViewController: ImagesListCellDelegate {
     func imageListCellDidTapLike(_ cell: ImagesListCell) {
         guard let indexPath = tableView.indexPath(for: cell) else { return }
-        let photo = photos[indexPath.row]
 
-        UIBlockingProgressHUD.show()
-        imagesListService.changeLike(
-            photoId: photo.id,
-            isLike: !photo.isLiked
-        ) { result in
-            defer {
-                UIBlockingProgressHUD.dismiss()
-            }
-            switch result {
-            case .success:
-                self.photos[indexPath.row] =
-                    self.imagesListService.photos[indexPath.row]
-
-                cell.setIsLiked(self.photos[indexPath.row].isLiked)
-
-            case .failure(let error):
-                print(error)
-            }
-        }
+        presenter?.changeLike(at: indexPath.row)
     }
 }
 
@@ -150,10 +134,10 @@ extension ImagesListViewController: UITableViewDataSource {
         willDisplay cell: UITableViewCell,
         forRowAt indexPath: IndexPath
     ) {
-        let isLastRow = indexPath.row + 1 == imagesListService.photos.count
+        let isLastRow = indexPath.row + 1 == photos.count
 
         if isLastRow {
-            imagesListService.fetchPhotosNextPage()
+            presenter?.fetchNextPage()
         }
     }
 }
@@ -162,10 +146,12 @@ extension ImagesListViewController: UITableViewDataSource {
 
 extension ImagesListViewController {
 
-    private func updateTableViewAnimated() {
-        let oldCount = photos.count
-        let newCount = imagesListService.photos.count
-        photos = imagesListService.photos
+    func updateTableViewAnimated(with photos: [Photo]) {
+        let oldCount = self.photos.count
+        let newCount = photos.count
+
+        self.photos = photos
+
         if oldCount != newCount {
             tableView.performBatchUpdates {
                 let indexPaths = (oldCount..<newCount).map { i in
@@ -189,7 +175,12 @@ extension ImagesListViewController {
         ) { result in
 
             if case .failure(let error) = result {
-                print(error)
+                self.logger.error(
+                    "Failed to load thumbnail",
+                    metadata: [
+                        "error": "\(error)"
+                    ]
+                )
             }
         }
 
@@ -199,6 +190,27 @@ extension ImagesListViewController {
 
         cell.setIsLiked(photo.isLiked)
 
+    }
+
+    func updateLike(at index: Int, with photo: Photo) {
+        photos[index] = photo
+
+        let indexPath = IndexPath(row: index, section: 0)
+
+        guard let cell = tableView.cellForRow(at: indexPath) as? ImagesListCell
+        else {
+            return
+        }
+
+        cell.setIsLiked(photo.isLiked)
+    }
+
+    func setLikeProgressVisible(_ isVisible: Bool) {
+        if isVisible {
+            UIBlockingProgressHUD.show()
+        } else {
+            UIBlockingProgressHUD.dismiss()
+        }
     }
 
     //MARK: - UI Setup
