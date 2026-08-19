@@ -5,6 +5,9 @@
 //  Created by Dmitry Zherebyatnikov on 22.06.2026.
 //
 import Foundation
+import Logging
+
+private let logger = Logger(label: "URLSession")
 
 enum NetworkError: Error {
     case httpStatusCode(Int)
@@ -15,6 +18,7 @@ enum NetworkError: Error {
 }
 
 extension URLSession {
+
     func data(
         for request: URLRequest,
         completion: @escaping (Result<Data, Error>) -> Void
@@ -65,9 +69,6 @@ extension URLSession {
         let task = data(for: request) { (result: Result<Data, Error>) in
             switch result {
             case .success(let data):
-                //                if let jsonString = String(data: data, encoding: .utf8) {
-                //                   print("Полученные данные: \(jsonString)")
-                //                }
                 do {
                     let decodedObject = try decoder.decode(
                         T.self,
@@ -75,21 +76,25 @@ extension URLSession {
                     )
                     completion(.success(decodedObject))
                 } catch {
-                    if let decodingError = error as? DecodingError {
-                        print(
-                            "[URLSession.objectTask]: Decoding error: \(decodingError), data: \(String(data: data, encoding: .utf8) ?? "")"
-                        )
-                    } else {
-                        print(
-                            "[URLSession.objectTask]: Decoding error: \(error.localizedDescription), data: \(String(data: data, encoding: .utf8) ?? "")"
-                        )
-                    }
+                    logger.error(
+                        "Failed to decode response",
+                        metadata: [
+                            "error": "\(error)",
+                            "path": "\(request.url?.path ?? "unknown")",
+                        ]
+                    )
+
                     completion(.failure(error))
                 }
             case .failure(let error):
-                print(
-                    "[URLSession.objectTask]: Request error: \(error.localizedDescription), url: \(request.url?.absoluteString ?? "unknown")"
+                logger.error(
+                    "Request failed",
+                    metadata: [
+                        "error": "\(error)",
+                        "path": "\(request.url?.path ?? "unknown")",
+                    ]
                 )
+
                 completion(.failure(error))
             }
         }

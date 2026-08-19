@@ -6,6 +6,7 @@
 //
 
 import Kingfisher
+import Logging
 import UIKit
 
 final class SingleImageViewController: UIViewController {
@@ -15,6 +16,8 @@ final class SingleImageViewController: UIViewController {
 
     var imageURL: URL?
     private var image: UIImage?
+
+    private let logger = Logger(label: "SingleImageViewController")
 
     // MARK: - UI
     private let scrollView = UIScrollView()
@@ -27,6 +30,8 @@ final class SingleImageViewController: UIViewController {
             UIImage(resource: .navBackButton),
             for: .normal
         )
+
+        button.accessibilityIdentifier = "back button"
         return button
     }()
 
@@ -171,7 +176,15 @@ final class SingleImageViewController: UIViewController {
             case .success(let value):
                 self.image = value.image
                 self.imageInitialize()
-            case .failure:
+            case .failure(let error):
+                self.logger.error(
+                    "Failed to load full-size image",
+                    metadata: [
+                        "error": "\(error)",
+                        "url": "\(imageURL)",
+                    ]
+                )
+
                 self.showError()
             }
         }

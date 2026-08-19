@@ -5,6 +5,7 @@
 //  Created by Dmitry Zherebyatnikov on 24.06.2026.
 //
 
+import Logging
 import UIKit
 
 final class SplashViewController: UIViewController {
@@ -12,6 +13,8 @@ final class SplashViewController: UIViewController {
 
     private let profileService = ProfileService.shared
     private let storage = OAuth2TokenStorage.shared
+
+    private let logger = Logger(label: "SplashViewController")
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -57,9 +60,10 @@ extension SplashViewController: AuthViewControllerDelegate {
         vc.dismiss(animated: true)
 
         guard let token = storage.token else {
+            logger.error("Authentication completed but OAuth token is missing")
             return
         }
-
+        
         fetchProfile(token: token)
     }
 
@@ -77,8 +81,12 @@ extension SplashViewController: AuthViewControllerDelegate {
                 ) { _ in }
                 self.switchToTabBarController()
             case .failure(let error):
-                print(error)
-                break
+                self.logger.error(
+                    "Failed to load profile",
+                    metadata: [
+                        "error": "\(error)"
+                    ]
+                )
             }
 
         }

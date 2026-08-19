@@ -6,9 +6,24 @@
 //
 
 import Kingfisher
+import Logging
 import UIKit
 
-final class ProfileViewController: UIViewController {
+public protocol ProfileViewControllerProtocol: AnyObject {
+    var presenter: ProfilePresenterProtocol? { get set }
+
+    func updateProfileDetails(
+        name: String,
+        loginName: String,
+        bio: String
+    )
+    func updateAvatar(with url: URL)
+    func didLogout()
+}
+
+final class ProfileViewController: UIViewController,
+    ProfileViewControllerProtocol
+{
     // MARK: - Properties
     private lazy var userPicView = UIImageView()
     private lazy var userNameLabel = UILabel()
@@ -16,18 +31,9 @@ final class ProfileViewController: UIViewController {
     private lazy var userDescriptionLabel = UILabel()
     private lazy var logoutButton = UIButton()
 
-    private let tokenStorage = OAuth2TokenStorage.shared
+    var presenter: ProfilePresenterProtocol?
 
-    private var profileImageServiceObserver: NSObjectProtocol?
-
-    private(set) var authToken: String? {
-        get {
-            tokenStorage.token
-        }
-        set {
-            tokenStorage.token = newValue
-        }
-    }
+    private let logger = Logger(label: "ProfileViewController")
 
     // MARK: - Lifecycle
     override func viewDidLoad() {
@@ -35,31 +41,19 @@ final class ProfileViewController: UIViewController {
 
         profileViewInitialize()
 
-        if let profile = ProfileService.shared.profile {
-            updateProfileDetails(with: profile)
-        }
-        profileImageServiceObserver = NotificationCenter.default
-            .addObserver(
-                forName: ProfileImageService.didChangeNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                guard let self = self else { return }
-                self.updateAvatar()
-            }
-        updateAvatar()
-
+        presenter?.viewDidLoad()
     }
 
     // MARK: - Private Methods
 
-    private func updateAvatar() {
-        guard
-            let profileImageURL = ProfileImageService.shared.avatarURL,
-            let url = URL(string: profileImageURL)
-        else { return }
+    func didLogout() {
+        guard let window = view.window else { return }
 
-        print("imageUrl: \(url)")
+        let splashViewController = SplashViewController()
+        window.rootViewController = splashViewController
+    }
+
+    func updateAvatar(with url: URL) {
 
         let processor = RoundCornerImageProcessor(cornerRadius: 35)
         userPicView.kf.indicatorType = .activity
@@ -85,24 +79,25 @@ final class ProfileViewController: UIViewController {
                 print(value.source)
 
             case .failure(let error):
-                print(error)
+                self.logger.error(
+                    "Failed to load profile avatar",
+                    metadata: [
+                        "error": "\(error)",
+                        "url": "\(url)",
+                    ]
+                )
             }
         }
     }
 
-    private func updateProfileDetails(with profile: Profile) {
-        userNameLabel.text =
-            profile.name.isEmpty
-            ? "Имя не указано"
-            : profile.name
-        userLoginNameLabel.text =
-            profile.loginName.isEmpty
-            ? "@неизвестный_пользователь"
-            : profile.loginName
-        userDescriptionLabel.text =
-            (profile.bio?.isEmpty ?? true)
-            ? "Профиль не заполнен"
-            : profile.bio
+    func updateProfileDetails(
+        name: String,
+        loginName: String,
+        bio: String
+    ) {
+        userNameLabel.text = name
+        userLoginNameLabel.text = loginName
+        userDescriptionLabel.text = bio
     }
 
     private func profileViewInitialize() {
@@ -168,6 +163,7 @@ final class ProfileViewController: UIViewController {
             action: #selector(logoutButtonTapped),
             for: .touchUpInside
         )
+        logoutButton.accessibilityIdentifier = "logout button"
 
         view.addSubview(logoutButton)
         logoutButton.translatesAutoresizingMaskIntoConstraints = false
@@ -192,19 +188,11 @@ final class ProfileViewController: UIViewController {
             style: .destructive
         ) { [weak self] _ in
             guard let self else { return }
-            ProfileLogoutService.shared.logout {
-                DispatchQueue.main.async {
-                    guard let window = self.view.window else { return }
-
-                    let splashViewController = SplashViewController()
-                    window.rootViewController = splashViewController
-                }
-            }
+            self.presenter?.logout()
         }
 
         alert.addAction(logoutAction)
         alert.addAction(cancelAction)
-        
 
         present(alert, animated: true)
     }

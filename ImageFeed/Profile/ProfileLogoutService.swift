@@ -8,6 +8,10 @@
 import Foundation
 import WebKit
 
+protocol ProfileLogoutServiceProtocol {
+    func logout(completion: @escaping () -> Void)
+}
+
 final class ProfileLogoutService {
     static let shared = ProfileLogoutService()
 
@@ -45,3 +49,5 @@ final class ProfileLogoutService {
         }
     }
 }
+
+extension ProfileLogoutService: ProfileLogoutServiceProtocol {}
